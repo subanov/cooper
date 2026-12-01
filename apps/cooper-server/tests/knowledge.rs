@@ -815,8 +815,11 @@ async fn articles_link_to_tickets_and_known_errors_become_articles(pool: PgPool)
 async fn owners_are_told_once_when_the_review_date_comes(pool: PgPool) {
     let w = World::new(&pool).await;
     let owner = w.analyst("ollie", WRITER, &[&w.company]).await;
+    // Dates are relative to today: the API runs on the real clock, the job on a fixed one.
+    let review = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+    let next_day = review + chrono::Days::new(1);
     let a = w
-        .article(&owner.client, json!({ "company_id": w.company, "title": "Backup runbook", "next_review_date": "2026-12-01" }))
+        .article(&owner.client, json!({ "company_id": w.company, "title": "Backup runbook", "next_review_date": review }))
         .await;
     let due = owner
         .client
@@ -825,10 +828,12 @@ async fn owners_are_told_once_when_the_review_date_comes(pool: PgPool) {
         .body;
     assert!(
         titles(&due).is_empty(),
-        "not due yet (today is before 2026-12-01)"
+        "not due yet (today is before the Review Date)"
     );
 
-    let later: Arc<dyn Clock> = Arc::new(FixedClock::new("2026-12-02T08:00:00Z".parse().unwrap()));
+    let later: Arc<dyn Clock> = Arc::new(FixedClock::new(
+        next_day.and_hms_opt(8, 0, 0).unwrap().and_utc(),
+    ));
     let state = AppState::with_settings(pool.clone(), later.clone(), test_settings()).unwrap();
     let job = cooper_knowledge::infrastructure::KnowledgeReviewJob {
         service: state.knowledge.service.clone(),
@@ -865,7 +870,7 @@ async fn owners_are_told_once_when_the_review_date_comes(pool: PgPool) {
         .client
         .put(
             &format!("/api/v1/knowledge/articles/{}", id(&a)),
-            json!({ "title": "Backup runbook", "next_review_date": "2026-12-02" }),
+            json!({ "title": "Backup runbook", "next_review_date": next_day }),
         )
         .await;
     assert_eq!(
