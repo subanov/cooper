@@ -46,14 +46,14 @@ jobs:
           RUSTDOCFLAGS: -D warnings
 
   test:
-    name: Test (PostgreSQL 18)
+    name: Test (PostgreSQL 19)
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     services:
       postgres:
-        image: postgres:18-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: cooper
           POSTGRES_PASSWORD: cooper

@@ -40,7 +40,7 @@ See §1.1.
 | Async runtime      | `tokio`                                                         |
 | Web framework      | `axum` (with `tower` / `tower-http` middleware)                 |
 | Web UI             | TypeScript + React 19 SPA in `web/`, served by `cooper-server` (ADR-0010) |
-| Database           | PostgreSQL (18)                                                 |
+| Database           | PostgreSQL (19)                                                 |
 | DB access          | `sqlx` (compile-time checked queries, migrations)               |
 | Serialization      | `serde`                                                         |
 | Errors             | `thiserror` in libraries, `anyhow` only in binaries/tests       |
