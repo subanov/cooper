@@ -14,7 +14,7 @@ set -euo pipefail
 
 name="${COOPER_TEST_POSTGRES_CONTAINER:-cooper-test-postgres}"
 port="${COOPER_TEST_POSTGRES_PORT:-55432}"
-image="postgres:18-alpine"
+image="postgres:19-alpine"
 user="cooper_test"
 password="cooper_test"
 db="cooper_test"

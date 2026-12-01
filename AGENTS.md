@@ -40,7 +40,7 @@ See §1.1.
 | Async runtime      | `tokio`                                                         |
 | Web framework      | `axum` (with `tower` / `tower-http` middleware)                 |
 | Web UI             | TypeScript + React 19 SPA in `web/`, served by `cooper-server` (ADR-0010) |
-| Database           | PostgreSQL (18)                                                 |
+| Database           | PostgreSQL (19)                                                 |
 | DB access          | `sqlx` (compile-time checked queries, migrations)               |
 | Serialization      | `serde`                                                         |
 | Errors             | `thiserror` in libraries, `anyhow` only in binaries/tests       |
@@ -296,18 +296,16 @@ Building blocks every context uses (ADR-0004, ADR-0005, ADR-0009):
    shape, cross-context contract, significant deviation from FreeITSM).
 9. Never commit secrets. `.env` is git-ignored. Use `.env.example` for documentation.
 10. **Before creating a pull request or merge request, check the latest versions of
-    components according to Dependabot** (config: `.github/dependabot.yml`; covers cargo,
-    npm in `web/`, GitHub Actions, docker-compose images):
-    - List open Dependabot PRs: `gh pr list --author "app/dependabot" --state open`.
+    components** (cargo crates, npm packages in `web/`, GitHub Actions, container images).
+    Dependency updates are done by hand; there is no Dependabot.
     - If your change adds or bumps a dependency, uses a pinned image or action, or touches
       a manifest or lockfile (`Cargo.toml`, `Cargo.lock`, `web/package.json`,
-      `docker-compose.yml`, `.github/workflows/`), use the version Dependabot proposes or
-      has already merged. Do not pin an older version, and do not hand-write a bump that an
-      open Dependabot PR already makes.
-    - Rebase onto the latest `main` first, so versions that Dependabot PRs merged
-      meanwhile are included.
+      `docker-compose.yml`, `.github/workflows/`), use the latest stable version
+      (`cargo update --dry-run`, `pnpm outdated` in `web/`, the action's or image's
+      releases). Do not pin an older version.
+    - Rebase onto the latest `main` first, so versions bumped there meanwhile are included.
     - Respect the cooldown: new npm packages must be at least 7 days old (§8).
-    - Say in the PR description which Dependabot versions you checked, or that none apply.
+    - Say in the PR description which versions you checked, or that none apply.
 
 ## 10. Security baseline
 

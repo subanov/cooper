@@ -5,7 +5,7 @@
 #   docker compose --profile app up -d --build   # also build and run Cooper itself
 #
 # Services:
-#   postgres  PostgreSQL 18. Owner role `cooper` (runs migrations), app role `cooper_app`.
+#   postgres  PostgreSQL 19. Owner role `cooper` (runs migrations), app role `cooper_app`.
 #   mailpit   SMTP capture for outbound mail. Web UI: http://localhost:8025. Relays every
 #             message on to GreenMail (deploy/mailpit/relay.yaml), so recipients get it too.
 #   greenmail IMAP/SMTP test server for mailbox intake. Users are created on first login.
@@ -17,11 +17,13 @@
 #   migrate   (profile `app`) applies migrations as the owner role, then exits.
 #   server    (profile `app`) cooper-server on http://localhost:${COOPER_PORT:-8080}.
 #   worker    (profile `app`) cooper-worker background jobs.
+#   freeitsm  (profile `freeitsm`) FreeITSM 5.11 on http://localhost:${FREEITSM_PORT:-8090},
+#             with its own MySQL (freeitsm-db). Uses mailpit and greenmail for mail.
 name: cooper
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: cooper
       POSTGRES_PASSWORD: cooper
@@ -79,7 +81,7 @@ services:
 
   s3:
     profiles: ["s3"]
-    image: chrislusf/seaweedfs:4.52
+    image: chrislusf/seaweedfs:4.55
     command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data"]
     volumes:
       - ./deploy/s3/s3.json:/etc/seaweedfs/s3.json:ro
@@ -135,6 +137,90 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # --- FreeITSM (profile `freeitsm`, separate from Cooper) -------------------------
+  # Start with: docker compose --profile freeitsm up -d
+  # Setup and first sign-in: http://localhost:${FREEITSM_PORT:-8090}/setup/ (admin / freeitsm, then change it).
+  # Outbound mail goes to mailpit:1025 and mailbox intake reads greenmail:3143 (IMAP, no auth).
+  # Enter those hosts in FreeITSM's own mail settings; they are not environment variables.
+  freeitsm-schema:
+    profiles: ["freeitsm"]
+    image: ghcr.io/edmozley/freeitsm:5.11
+    # Copies the schema shipped in the image into a volume that MySQL reads on first start.
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["cp /var/www/html/database/freeitsm.sql /initdb/01-schema.sql"]
+    volumes:
+      - freeitsm-initdb:/initdb
+
+  freeitsm-db:
+    profiles: ["freeitsm"]
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${FREEITSM_DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: freeitsm
+      MYSQL_USER: freeitsm
+      MYSQL_PASSWORD: ${FREEITSM_DB_PASSWORD:-freeitsm}
+    volumes:
+      - freeitsm-db:/var/lib/mysql
+      - freeitsm-initdb:/docker-entrypoint-initdb.d:ro
+    depends_on:
+      freeitsm-schema:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  freeitsm:
+    profiles: ["freeitsm"]
+    image: ghcr.io/edmozley/freeitsm:5.11
+    ports:
+      - "${FREEITSM_PORT:-8090}:80"
+      - "${FREEITSM_HTTPS_PORT:-8443}:443"
+    environment:
+      DB_SERVER: freeitsm-db
+      DB_NAME: freeitsm
+      DB_USERNAME: freeitsm
+      DB_PASSWORD: ${FREEITSM_DB_PASSWORD:-freeitsm}
+      ENCRYPTION_KEY_PATH: /var/www/encryption_keys/freeitsm.key
+      TZ: ${FREEITSM_TZ:-UTC}
+    volumes:
+      - freeitsm-attachments:/var/www/html/tickets/attachments
+      - freeitsm-cm-attachments:/var/www/html/change-management/attachments
+      - freeitsm-files:/var/www/html/uploads/files
+      - freeitsm-encryption-keys:/var/www/encryption_keys
+      - freeitsm-tls:/var/www/tls
+      - freeitsm-uploads:/var/www/html/uploads
+      - freeitsm-recordings:/var/www/html/recordings
+      - freeitsm-lms-content:/var/www/html/lms/content
+      - freeitsm-contracts-rfp-builder-uploads:/var/www/html/contracts/rfp-builder/uploads
+      - freeitsm-system-uploads-branding:/var/www/html/system/uploads/branding
+      - freeitsm-system-uploads-label-fonts:/var/www/html/system/uploads/label-fonts
+      - freeitsm-war-room-attachments:/var/www/html/war-room/attachments
+      - freeitsm-forms-images:/var/www/html/forms/images
+    depends_on:
+      freeitsm-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      greenmail:
+        condition: service_started
+
 volumes:
   pgdata:
   blobs:
+  freeitsm-db:
+  freeitsm-initdb:
+  freeitsm-attachments:
+  freeitsm-cm-attachments:
+  freeitsm-files:
+  freeitsm-encryption-keys:
+  freeitsm-tls:
+  freeitsm-uploads:
+  freeitsm-recordings:
+  freeitsm-lms-content:
+  freeitsm-contracts-rfp-builder-uploads:
+  freeitsm-system-uploads-branding:
+  freeitsm-system-uploads-label-fonts:
+  freeitsm-war-room-attachments:
+  freeitsm-forms-images:

@@ -27,7 +27,7 @@ delivery phases.
 | Async runtime   | tokio                          |
 | Web framework   | axum                           |
 | Web UI          | TypeScript + React SPA (ADR-0010) |
-| Database        | PostgreSQL 18 via sqlx         |
+| Database        | PostgreSQL 19 via sqlx         |
 | Observability   | tracing                        |
 
 Cooper is a modular monolith, organised by bounded context following Domain-Driven Design.
